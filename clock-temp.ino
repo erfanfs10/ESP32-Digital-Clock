@@ -3,9 +3,28 @@
 #include <ArduinoJson.h>
 #include "DHT.h"
 
-#define BUTTON_PIN_OUT 33  // OutTemp
-#define BUTTON_PIN_IN 32  // InTemp
-#define DHTPin 25  // DHT 25
+// segment pins
+#define SEGMENT_A 13
+#define SEGMENT_B 12
+#define SEGMENT_C 14
+#define SEGMENT_D 27
+#define SEGMENT_E 26
+#define SEGMENT_F 25
+#define SEGMENT_G 33
+#define SEGMENT_DP 32
+
+// digits pins
+#define DIGIT_1 5
+#define DIGIT_2 18
+#define DIGIT_3 19
+#define DIGIT_4 21
+
+// button pins
+#define BUTTON_PIN_OUT 22  // OutTemp
+#define BUTTON_PIN_IN  23  // InTemp
+
+// sensor pin
+#define DHTPin 15  // DHT 11 sensor
 
 // Initialize DHT sensor.
 DHT dht(DHTPin, DHT11);   
@@ -16,9 +35,10 @@ const char* password = "PASSWORD";
 const char* apiUrl = "http://api.weatherapi.com/v1/current.json?key=API_KEY=CITY&aqi=no";
 
 // Segment pins A-G
-const int segmentPins[8] = {2, 4, 5, 18, 19, 21, 22}; // A, B, C, D, E, F, G
+const int segmentPins[8] = {SEGMENT_A, SEGMENT_B, SEGMENT_C, SEGMENT_D, SEGMENT_E, SEGMENT_F, SEGMENT_G}; // A, B, C, D, E, F, G
+
 // Digit control pins (common anode)
-const int digitPins[4] = {13, 12, 14, 27}; // DIG1 to DIG4
+const int digitPins[4] = {DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4}; // DIG1 to DIG4
 
 // Digits 0–9 segment encoding (common anode: 1 = OFF, 0 = ON)
 const byte digitSegments[10] = {
@@ -59,7 +79,6 @@ uint8_t outTempD2 = 0;
 uint8_t outHumD1 = 0;
 uint8_t outHumD2 = 0;
 
-
 // Inside Temp variables
 uint8_t inTempD1 = 0;
 uint8_t inTempD2 = 0;
@@ -68,44 +87,43 @@ uint8_t inTempD2 = 0;
 uint8_t inHumD1 = 0;
 uint8_t inHumD2 = 0;
 
-
  // Controls the colon blinking
 bool blinkColon = false; 
 
-uint8_t displayDigits[4] = {0, 0, 0, 0}; // Digits to display
+uint8_t displayDigits[4] = {0, 0, 0, 0}; // Time Digits to display
 uint8_t tempDisplayDigits[2] = {0, 0}; // Temp Digits to display
-uint8_t humDisplayDigits[2] = {0, 0}; // Hum Digits to display
+uint8_t humDisplayDigits[2] = {0, 0}; // Humidity Digits to display
 
 void setup() {
 
-  // segments pinmode
+  // turn off all segments
   for (uint8_t i = 0; i < 8; i++) {
     pinMode(segmentPins[i], OUTPUT);
     digitalWrite(segmentPins[i], HIGH); // Turn OFF segment (common anode)
   }
 
-  // digits pinMode
+  // turn off all digits
   for (uint8_t i = 0; i < 4; i++) {
     pinMode(digitPins[i], OUTPUT);
     digitalWrite(digitPins[i], LOW); // Deactivate digit
   }
 
-  // DP pinmode
-  pinMode(23, OUTPUT); // DP
-  digitalWrite(23, HIGH); // Turn colon OFF initially
-
-  // inside and outside pinModes
+  // inside and outside buttons pinModes
   pinMode(BUTTON_PIN_OUT, INPUT_PULLUP);
   pinMode(BUTTON_PIN_IN, INPUT_PULLUP);
 
+    // DP pinmode
+  pinMode(SEGMENT_DP, OUTPUT); // DP
+  digitalWrite(SEGMENT_DP, HIGH); // Turn colon OFF initially
+
   // dht init and pinMode
   pinMode(DHTPin, INPUT);
-  dht.begin();    
+  dht.begin();
 
-
-  Serial.begin(115200);
+  // connect to wifi
   WiFi.begin(ssid, password);
 
+  // wait for 15 seconds to connect
   while (WiFi.status() != WL_CONNECTED) {
 
     showFI();
@@ -117,6 +135,7 @@ void setup() {
 
   fetchTimeFromAPI();  // Sync once on boot
 
+  // get current time
   lastBlink = millis();
   lastSecond = millis();
 
@@ -130,13 +149,13 @@ void loop() {
 
   if (digitalRead(BUTTON_PIN_OUT) == LOW) {  // button pressed
     clearDigits();
-    fetchOutTempFromAPI();  // fetch from your API
+    fetchOutTempFromAPI();  // fetch from API
     displayTemperature();   // show temp on display
   }
 
   if (digitalRead(BUTTON_PIN_IN) == LOW) {  // button pressed
     clearDigits();
-    measureInsideTemp();  // measure the temp from dht sensor
+    measureInsideTemp();  // measure the temp from DHT sensor
     displayTemperature();   // show temp on display
   }
 
@@ -181,7 +200,7 @@ void loop() {
 }
 
 void displayColon() {
-  digitalWrite(23, blinkColon ? LOW : HIGH);
+  digitalWrite(SEGMENT_DP, blinkColon ? LOW : HIGH);
 }
 
 // Updates displayDigits[] from hours and minutes
@@ -211,6 +230,8 @@ void showDigit(uint8_t digitIndex, uint8_t number) {
 }
 
 void fetchTimeFromAPI() {
+  // get the time from api if wifi is connected
+
   if (WiFi.status() == WL_CONNECTED) {
     HTTPClient http;
     http.begin(apiUrl);
@@ -228,7 +249,7 @@ void fetchTimeFromAPI() {
         uint8_t minute = localtime.substring(14, 16).toInt();
         uint8_t second = localtime.substring(17, 19).toInt();
 
-        // Update your global variables
+        // Update global variables
         hours = hour;
         minutes = minute;
         seconds = second;
@@ -258,17 +279,17 @@ void fetchOutTempFromAPI() {
         uint8_t tempInt = (uint8_t)outTemp;
         uint8_t humInt = (uint8_t)outHum;
 
-        // Update your global variables
+        // Update global variables
         outTempD1 = tempInt / 10;
         outTempD2 = tempInt % 10;
 
-         // Update your global variables
+         // Update global variables
         outHumD1 = humInt / 10;
         outHumD2 = humInt % 10;
 
+        // update the list items to global variables
         tempDisplayDigits[0] = outTempD1;
         tempDisplayDigits[1] = outTempD2;
-
         humDisplayDigits[0] = outHumD1;
         humDisplayDigits[1] = outHumD2;
 
@@ -286,18 +307,17 @@ void measureInsideTemp() {
   uint8_t tempInt = (uint8_t)temp;
   uint8_t humInt = (uint8_t)humidity;
 
-  // Update your global variables
+  // Update global variables
   inTempD1 = tempInt / 10;
   inTempD2 = tempInt % 10;
 
-  // Update your global variables
+  // Update global variables
   inHumD1 = humInt / 10;
   inHumD2 = humInt % 10;
 
-
+  // update the list items to global variables
   tempDisplayDigits[0] = inTempD1;
   tempDisplayDigits[1] = inTempD2;
-
   humDisplayDigits[0] = inHumD1;
   humDisplayDigits[1] = inHumD2;
   
@@ -307,6 +327,7 @@ void displayTemperature() {
 
   clearDigits();
 
+  // show temp for 5 seconds
   unsigned long showUntil = millis() + 5000;
   while (millis() < showUntil) {
     for (uint8_t i = 0; i < 3; i++) {
@@ -322,6 +343,7 @@ void displayTemperature() {
 
   clearDigits();
 
+  // show humidity for 5 seconds
   while (millis() < showUntil + 5000) {
     for (uint8_t i = 0; i < 3; i++) {
       if (i == 2) {
@@ -334,12 +356,14 @@ void displayTemperature() {
     }
   }
 
+  // set the values to 0 
   for (uint8_t j = 0; j < 2; j++) {
     tempDisplayDigits[j] = 0;
     humDisplayDigits[j] = 0;
   }
 }
 
+// shows character C for temp
 void showC() {
     // Turn off all digits first
   for (uint8_t i = 0; i < 4; i++) {
@@ -355,6 +379,7 @@ void showC() {
   digitalWrite(digitPins[3], HIGH); // Activate current digit
 }
 
+// shows character H for humidity
 void showH() {
     // Turn off all digits first
   for (uint8_t i = 0; i < 4; i++) {
@@ -370,6 +395,7 @@ void showH() {
   digitalWrite(digitPins[3], HIGH); // Activate current digit
 }
 
+// show FI characters when wifi is connecting
 void showFI() {
 
   for (uint8_t c = 0; c < 2; c++) {
@@ -390,6 +416,7 @@ void showFI() {
   }
 }
 
+// turn off all digits
 void clearDigits() {
    // Turn off all digits first
     for (uint8_t j = 0; j < 4; j++) {
